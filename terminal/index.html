@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Quant Terminal | StrataCore Analytics</title>
+  <link rel="stylesheet" href="../style.css" />
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
+  <header class="border-b border-slate-800 px-6 py-4 flex items-center justify-between">
+    <a href="../" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">← StrataCore Analytics</a>
+    <span class="text-xs text-slate-400 font-mono">IBKR PAPER ENGINE (DUA746275)</span>
+  </header>
+
+  <!-- LOGIN VIEW -->
+  <main id="loginView" class="flex-1 flex items-center justify-center p-6">
+    <div class="w-full max-w-md bg-slate-900 border border-slate-800 rounded-xl p-8 shadow-2xl">
+      <p class="text-xs uppercase tracking-widest text-emerald-400 font-semibold">Restricted Access</p>
+      <h1 class="text-2xl font-bold mt-1">Quant Execution Portal</h1>
+      <p class="text-sm text-slate-400 mt-1 mb-6">Sign in to connect to your local IBKR Paper engine.</p>
+      <p id="loginErr" class="hidden text-xs text-rose-400 bg-rose-950/60 border border-rose-900 p-2.5 rounded mb-4"></p>
+      <form onsubmit="handleLogin(event)" class="space-y-4">
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Login ID</label>
+          <input id="loginId" type="text" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500" />
+        </div>
+        <div>
+          <label class="block text-xs text-slate-400 mb-1">Password</label>
+          <input id="loginPass" type="password" required class="w-full px-3 py-2 bg-slate-950 border border-slate-800 rounded-lg focus:outline-none focus:border-emerald-500" />
+        </div>
+        <button type="submit" class="w-full py-2.5 bg-emerald-600 hover:bg-emerald-500 rounded-lg font-medium">Access Dashboard</button>
+      </form>
+    </div>
+  </main>
+
+  <!-- DASHBOARD VIEW (Hidden until authenticated) -->
+  <main id="dashView" class="hidden flex-1 p-6 max-w-6xl w-full mx-auto">
+    <div class="flex flex-wrap items-center justify-between gap-4 border-b border-slate-800 pb-4">
+      <div>
+        <h2 class="text-xl font-bold">IBKR Paper Execution & Pattern Monitor</h2>
+        <p class="text-xs text-slate-400 mt-0.5">Connected to Local Engine: <span id="apiEndpoint" class="font-mono text-slate-300">http://localhost:8000</span></p>
+      </div>
+      <div class="flex items-center gap-3">
+        <button id="ibkrBtn" onclick="toggleIBKR()" class="px-4 py-1.5 text-sm bg-emerald-600 hover:bg-emerald-500 rounded-lg font-medium">Connect TWS Paper</button>
+        <button onclick="logout()" class="px-4 py-1.5 text-sm bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700">Sign Out</button>
+      </div>
+    </div>
+
+    <div id="engineAlert" class="hidden mt-4 p-3 bg-amber-950/60 border border-amber-800 text-amber-300 text-sm rounded-lg"></div>
+
+    <div class="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">IBKR Connection</p>
+        <p id="connStatus" class="text-lg font-bold text-amber-400 mt-1">Disconnected</p>
+        <p id="acctLabel" class="text-xs text-slate-500 mt-1">Port 7497</p>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Paper Net Liquidation</p>
+        <p id="netLiq" class="text-lg font-bold text-slate-100 mt-1">$0.00</p>
+        <p id="buyingPower" class="text-xs text-slate-500 mt-1">Buying Power: $0.00</p>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Scanner State</p>
+        <p id="scannerState" class="text-lg font-bold text-cyan-400 mt-1">IDLE</p>
+        <p id="activePattern" class="text-xs text-slate-500 mt-1">Pattern: None</p>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Signal Readout</p>
+        <p id="signalDetails" class="text-sm font-medium text-slate-200 mt-1">Waiting for TWS...</p>
+      </div>
+    </div>
+  </main>
+
+  <footer class="border-t border-slate-900 px-6 py-3 text-xs text-slate-500 flex justify-between">
+    <span>StrataCore Analytics LLC</span>
+    <span>Private Execution Compartment</span>
+  </footer>
+
+  <script>
+    const API_BASE = "http://localhost:8000";
+
+    function showDashboard() {
+      document.getElementById("loginView").classList.add("hidden");
+      document.getElementById("dashView").classList.remove("hidden");
+      pollEngine();
+      setInterval(pollEngine, 3000);
+    }
+
+    if (sessionStorage.getItem("sc_auth") === "true") {
+      showDashboard();
+    }
+
+    async function handleLogin(e) {
+      e.preventDefault();
+      const id = document.getElementById("loginId").value.trim();
+      const pass = document.getElementById("loginPass").value;
+      const errEl = document.getElementById("loginErr");
+
+      try {
+        const res = await fetch(`${API_BASE}/api/auth`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ username: id, password: pass })
+        });
+        if (res.ok) {
+          sessionStorage.setItem("sc_auth", "true");
+          errEl.classList.add("hidden");
+          showDashboard();
+        } else {
+          errEl.textContent = "Invalid Login ID or Password.";
+          errEl.classList.remove("hidden");
+        }
+      } catch {
+        errEl.textContent = "Local Python Quant Engine (port 8000) is not running on this device.";
+        errEl.classList.remove("hidden");
+      }
+    }
+
+    async function pollEngine() {
+      if (sessionStorage.getItem("sc_auth") !== "true") return;
+      const alertBox = document.getElementById("engineAlert");
+      try {
+        const res = await fetch(`${API_BASE}/api/public-status`);
+        const data = await res.json();
+        alertBox.classList.add("hidden");
+        document.getElementById("connStatus").textContent = data.connected ? "Connected (Paper)" : "Disconnected";
+        document.getElementById("connStatus").className = data.connected ? "text-lg font-bold text-emerald-400 mt-1" : "text-lg font-bold text-amber-400 mt-1";
+        document.getElementById("acctLabel").textContent = "Account: " + data.account;
+        document.getElementById("netLiq").textContent = "$" + Number(data.net_liq || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
+        document.getElementById("buyingPower").textContent = "Buying Power: $" + Number(data.buying_power || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
+        document.getElementById("scannerState").textContent = data.scanner_state || "IDLE";
+        document.getElementById("activePattern").textContent = "Pattern: " + (data.active_pattern || "None");
+        document.getElementById("signalDetails").textContent = data.signal_details || "Ready";
+      } catch {
+        alertBox.textContent = "Start your local Python engine (uvicorn app:app --port 8000) to stream live IBKR data.";
+        alertBox.classList.remove("hidden");
+      }
+    }
+
+    async function toggleIBKR() {
+      await fetch(`${API_BASE}/api/public-toggle`, { method: "POST" });
+      pollEngine();
+    }
+
+    function logout() {
+      sessionStorage.removeItem("sc_auth");
+      location.reload();
+    }
+  </script>
+</body>
+</html>
