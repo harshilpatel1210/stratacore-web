@@ -59,7 +59,7 @@
       const errEl = document.getElementById("loginErr");
 
       const passHash = await sha256(pass);
-      const validHash = await sha256("StrataCore2026!");
+      const validHash = await sha256("StrataCoreAnalytics@108");
 
       if (id === SAVED_ID && passHash === validHash) {
         sessionStorage.setItem("sc_ibkr_auth", "verified");
