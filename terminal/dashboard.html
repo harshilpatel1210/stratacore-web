@@ -1,0 +1,85 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IBKR Dashboard | StrataCore Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
+  <script>
+    // Protect dashboard: redirect back to login if not authenticated
+    if (sessionStorage.getItem("sc_ibkr_auth") !== "verified") {
+      window.location.href = "./";
+    }
+  </script>
+
+  <header class="border-b border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
+    <div>
+      <a href="../" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">← StrataCore Analytics</a>
+      <h1 class="text-lg font-bold mt-0.5">IBKR Paper Execution & Pattern Monitor (DUA746275)</h1>
+    </div>
+    <div class="flex items-center gap-3">
+      <span id="userBadge" class="text-xs text-slate-400 font-mono"></span>
+      <button onclick="logout()" class="px-4 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700">Sign Out</button>
+    </div>
+  </header>
+
+  <main class="flex-1 p-6 max-w-6xl w-full mx-auto space-y-6">
+    <!-- Top Account & Status Cards -->
+    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">IBKR Account</p>
+        <p class="text-lg font-bold text-emerald-400 mt-1">DUA746275 (Paper)</p>
+        <p class="text-xs text-slate-500 mt-1">Data Feed: Pending Hookup</p>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Net Liquidation</p>
+        <p class="text-lg font-bold text-slate-100 mt-1">$—</p>
+        <p class="text-xs text-slate-500 mt-1">Buying Power: $—</p>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Pattern Scanner</p>
+        <p class="text-lg font-bold text-cyan-400 mt-1">STANDBY</p>
+        <p class="text-xs text-slate-500 mt-1">W / M Reversals & Bull Flags</p>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Execution Mode</p>
+        <p class="text-lg font-bold text-amber-400 mt-1">MANUAL / PAPER</p>
+        <p class="text-xs text-slate-500 mt-1">Bracket Orders Ready</p>
+      </div>
+    </div>
+
+    <!-- Chart & Pattern Workspace Placeholder -->
+    <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+      <div class="flex items-center justify-between mb-4">
+        <h2 class="text-sm font-semibold text-slate-200">Live 1-Minute Chart & Pattern Detection</h2>
+        <span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400">Awaiting IBKR Stream Connection</span>
+      </div>
+      <div class="h-64 border border-dashed border-slate-800 rounded-lg flex items-center justify-center text-sm text-slate-500">
+        Chart, live positions, and order controls will populate here once connected.
+      </div>
+    </div>
+
+    <!-- Open Positions & Trade Log -->
+    <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
+      <h2 class="text-sm font-semibold text-slate-200 mb-3">Open Paper Positions & Execution Log</h2>
+      <p class="text-sm text-slate-500">No active positions or orders recorded yet.</p>
+    </div>
+  </main>
+
+  <footer class="border-t border-slate-900 px-6 py-3 text-xs text-slate-500 flex justify-between">
+    <span>StrataCore Analytics LLC</span>
+    <span>Account: DUA746275</span>
+  </footer>
+
+  <script>
+    document.getElementById("userBadge").textContent = sessionStorage.getItem("sc_ibkr_user") || "";
+    function logout() {
+      sessionStorage.removeItem("sc_ibkr_auth");
+      sessionStorage.removeItem("sc_ibkr_user");
+      window.location.href = "./";
+    }
+  </script>
+</body>
+</html>
