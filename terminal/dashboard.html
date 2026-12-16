@@ -3,12 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IBKR Dashboard | StrataCore Analytics</title>
+  <title>IBKR Quant Terminal | StrataCore Analytics</title>
   <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 </head>
 <body class="bg-slate-950 text-slate-100 min-h-screen flex flex-col justify-between">
   <script>
-    // Protect dashboard: redirect back to login if not authenticated
     if (sessionStorage.getItem("sc_ibkr_auth") !== "verified") {
       window.location.href = "./";
     }
@@ -17,69 +17,208 @@
   <header class="border-b border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
     <div>
       <a href="../" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">← StrataCore Analytics</a>
-      <h1 class="text-lg font-bold mt-0.5">IBKR Paper Execution & Pattern Monitor (DUA746275)</h1>
+      <h1 class="text-lg font-bold mt-0.5">IBKR Paper Execution & Pattern Terminal</h1>
     </div>
-    <div class="flex items-center gap-3">
-      <span id="userBadge" class="text-xs text-slate-400 font-mono"></span>
-      <button onclick="logout()" class="px-4 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 rounded-lg border border-slate-700">Sign Out</button>
+
+    <div class="flex flex-wrap items-center gap-2.5">
+      <!-- Symbol & Qty Controls -->
+      <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
+        <input id="symInput" type="text" value="SPY" class="w-16 px-2.5 py-1.5 bg-transparent text-xs font-bold uppercase focus:outline-none" />
+        <input id="qtyInput" type="number" value="10" min="1" class="w-16 px-2 py-1.5 bg-slate-950/60 border-l border-slate-800 text-xs font-mono focus:outline-none" title="Share Quantity" />
+        <button onclick="applyConfig()" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 font-medium">Set</button>
+      </div>
+
+      <!-- Connect TWS Button -->
+      <button id="connBtn" onclick="toggleIBKR()" class="px-3.5 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded-lg font-semibold">
+        Connect TWS Paper
+      </button>
+
+      <!-- Auto-Trade Arm Switch -->
+      <button id="autoBtn" onclick="toggleAutoTrade()" class="px-3.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg font-semibold">
+        Auto-Trade: OFF
+      </button>
+
+      <!-- Panic Flatten Kill Switch -->
+      <button onclick="panicFlatten()" class="px-3.5 py-1.5 text-xs bg-rose-700 hover:bg-rose-600 rounded-lg font-bold">
+        PANIC FLATTEN
+      </button>
+
+      <button onclick="logout()" class="px-3 py-1.5 text-xs bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 text-slate-400">
+        Sign Out
+      </button>
     </div>
   </header>
 
-  <main class="flex-1 p-6 max-w-6xl w-full mx-auto space-y-6">
-    <!-- Top Account & Status Cards -->
+  <main class="flex-1 p-6 max-w-6xl w-full mx-auto space-y-5">
+    <div id="alertBanner" class="hidden p-3 bg-rose-950/60 border border-rose-800 text-rose-300 text-xs rounded-lg"></div>
+
+    <!-- Top Account & Scanner Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
-        <p class="text-xs text-slate-400">IBKR Account</p>
-        <p class="text-lg font-bold text-emerald-400 mt-1">DUA746275 (Paper)</p>
-        <p class="text-xs text-slate-500 mt-1">Data Feed: Pending Hookup</p>
+      <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">IBKR Paper Status</p>
+        <p id="connStatus" class="text-lg font-bold text-amber-400 mt-1">Disconnected</p>
+        <p id="acctLabel" class="text-xs text-slate-500 mt-1">Account: DUA746275 (Port 7497)</p>
       </div>
-      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+      <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
         <p class="text-xs text-slate-400">Net Liquidation</p>
-        <p class="text-lg font-bold text-slate-100 mt-1">$—</p>
-        <p class="text-xs text-slate-500 mt-1">Buying Power: $—</p>
+        <p id="netLiq" class="text-lg font-bold text-slate-100 mt-1">$0.00</p>
+        <p id="buyingPower" class="text-xs text-slate-500 mt-1">Buying Power: $0.00</p>
       </div>
-      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
-        <p class="text-xs text-slate-400">Pattern Scanner</p>
-        <p class="text-lg font-bold text-cyan-400 mt-1">STANDBY</p>
-        <p class="text-xs text-slate-500 mt-1">W / M Reversals & Bull Flags</p>
+      <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Scanner State</p>
+        <p id="scannerState" class="text-lg font-bold text-cyan-400 mt-1">IDLE</p>
+        <p id="activePattern" class="text-xs text-slate-500 mt-1">Pattern: None</p>
       </div>
-      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
-        <p class="text-xs text-slate-400">Execution Mode</p>
-        <p class="text-lg font-bold text-amber-400 mt-1">MANUAL / PAPER</p>
-        <p class="text-xs text-slate-500 mt-1">Bracket Orders Ready</p>
-      </div>
-    </div>
-
-    <!-- Chart & Pattern Workspace Placeholder -->
-    <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
-      <div class="flex items-center justify-between mb-4">
-        <h2 class="text-sm font-semibold text-slate-200">Live 1-Minute Chart & Pattern Detection</h2>
-        <span class="text-xs px-2.5 py-1 rounded bg-slate-800 text-slate-400">Awaiting IBKR Stream Connection</span>
-      </div>
-      <div class="h-64 border border-dashed border-slate-800 rounded-lg flex items-center justify-center text-sm text-slate-500">
-        Chart, live positions, and order controls will populate here once connected.
+      <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
+        <p class="text-xs text-slate-400">Live Signal Readout</p>
+        <p id="signalDetails" class="text-xs font-medium text-slate-200 mt-1.5 leading-relaxed">Waiting for TWS connection...</p>
       </div>
     </div>
 
-    <!-- Open Positions & Trade Log -->
-    <div class="p-6 bg-slate-900 border border-slate-800 rounded-xl">
-      <h2 class="text-sm font-semibold text-slate-200 mb-3">Open Paper Positions & Execution Log</h2>
-      <p class="text-sm text-slate-500">No active positions or orders recorded yet.</p>
+    <!-- Live Candlestick Chart -->
+    <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+      <div class="flex items-center justify-between mb-3">
+        <h2 id="chartTitle" class="text-sm font-semibold text-slate-200">Live 1-Minute Candlestick Stream — SPY</h2>
+        <span class="text-xs text-slate-500">Evaluates strictly on closed 1-min candles</span>
+      </div>
+      <div id="chartContainer" class="w-full h-80"></div>
+    </div>
+
+    <!-- Bottom Grid: Open Positions & Execution Audit Log -->
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Open Paper Positions</h2>
+        <div id="positionsBox" class="text-xs text-slate-400">No open positions.</div>
+      </div>
+      <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Paper Execution & Audit Log</h2>
+        <div id="logBox" class="text-xs font-mono text-slate-400 space-y-1.5 max-h-40 overflow-y-auto">No orders executed yet.</div>
+      </div>
     </div>
   </main>
 
   <footer class="border-t border-slate-900 px-6 py-3 text-xs text-slate-500 flex justify-between">
     <span>StrataCore Analytics LLC</span>
-    <span>Account: DUA746275</span>
+    <span id="userBadge"></span>
   </footer>
 
   <script>
+    const API = "http://localhost:8000";
+    let currentAuto = false;
     document.getElementById("userBadge").textContent = sessionStorage.getItem("sc_ibkr_user") || "";
+
+    const chartEl = document.getElementById("chartContainer");
+    const chart = LightweightCharts.createChart(chartEl, {
+      layout: { background: { color: "#0f172a" }, textColor: "#94a3b8" },
+      grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
+      timeScale: { timeVisible: true, secondsVisible: false }
+    });
+    const candleSeries = chart.addCandlestickSeries({
+      upColor: "#10b981", downColor: "#f43f5e",
+      borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e"
+    });
+    window.addEventListener("resize", () => chart.applyOptions({ width: chartEl.clientWidth }));
+
+    async function syncDashboard() {
+      const alertBox = document.getElementById("alertBanner");
+      try {
+        const res = await fetch(`${API}/api/public-status`);
+        const d = await res.json();
+
+        if (d.error) {
+          alertBox.textContent = d.error;
+          alertBox.classList.remove("hidden");
+        } else {
+          alertBox.classList.add("hidden");
+        }
+
+        const connBtn = document.getElementById("connBtn");
+        const statusEl = document.getElementById("connStatus");
+        if (d.connected) {
+          statusEl.textContent = "Connected (Paper)";
+          statusEl.className = "text-lg font-bold text-emerald-400 mt-1";
+          connBtn.textContent = "Disconnect TWS";
+          connBtn.className = "px-3.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg font-semibold";
+        } else {
+          statusEl.textContent = "Disconnected";
+          statusEl.className = "text-lg font-bold text-amber-400 mt-1";
+          connBtn.textContent = "Connect TWS Paper";
+          connBtn.className = "px-3.5 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded-lg font-semibold";
+        }
+
+        currentAuto = Boolean(d.auto_trade);
+        const autoBtn = document.getElementById("autoBtn");
+        autoBtn.textContent = currentAuto ? "Auto-Trade: ON (LIVE PAPER)" : "Auto-Trade: OFF";
+        autoBtn.className = currentAuto
+          ? "px-3.5 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white"
+          : "px-3.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg font-semibold text-slate-300";
+
+        document.getElementById("acctLabel").textContent = "Account: " + d.account;
+        document.getElementById("netLiq").textContent = "$" + Number(d.net_liq || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
+        document.getElementById("buyingPower").textContent = "Buying Power: $" + Number(d.buying_power || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
+        document.getElementById("scannerState").textContent = d.scanner_state;
+        document.getElementById("activePattern").textContent = "Pattern: " + d.active_pattern;
+        document.getElementById("signalDetails").textContent = d.signal_details;
+        document.getElementById("chartTitle").textContent = "Live 1-Minute Candlestick Stream — " + d.symbol;
+
+        if (d.candles && d.candles.length > 0) {
+          candleSeries.setData(d.candles);
+        }
+
+        const posBox = document.getElementById("positionsBox");
+        posBox.innerHTML = (d.positions && d.positions.length > 0)
+          ? d.positions.map(p => `<div class="py-1.5 border-b border-slate-800 flex justify-between"><span class="font-bold text-slate-200">${p.symbol}</span><span>Qty: ${p.qty} @ $${p.avg_cost}</span></div>`).join("")
+          : "No open positions.";
+
+        const logBox = document.getElementById("logBox");
+        logBox.innerHTML = (d.trade_log && d.trade_log.length > 0)
+          ? d.trade_log.map(line => `<div class="py-1 border-b border-slate-800/70 text-emerald-300">${line}</div>`).join("")
+          : "No orders executed yet.";
+
+      } catch {
+        alertBox.textContent = "Local Python Quant Engine (port 8000) is offline. Run 'uvicorn step3_live_engine:app --port 8000' on your MacBook.";
+        alertBox.classList.remove("hidden");
+      }
+    }
+
+    async function toggleIBKR() {
+      await fetch(`${API}/api/public-toggle`, { method: "POST" });
+      syncDashboard();
+    }
+
+    async function toggleAutoTrade() {
+      await fetch(`${API}/api/config`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ auto_trade: !currentAuto })
+      });
+      syncDashboard();
+    }
+
+    async function applyConfig() {
+      const symbol = document.getElementById("symInput").value.trim().toUpperCase();
+      const qty = parseInt(document.getElementById("qtyInput").value, 10) || 10;
+      await fetch(`${API}/api/config`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ symbol, qty })
+      });
+      syncDashboard();
+    }
+
+    async function panicFlatten() {
+      await fetch(`${API}/api/flatten`, { method: "POST" });
+      syncDashboard();
+    }
+
     function logout() {
       sessionStorage.removeItem("sc_ibkr_auth");
       sessionStorage.removeItem("sc_ibkr_user");
       window.location.href = "./";
     }
+
+    setInterval(syncDashboard, 2500);
+    syncDashboard();
   </script>
 </body>
 </html>
