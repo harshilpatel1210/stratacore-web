@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IBKR Quant Terminal | StrataCore Analytics</title>
+  <title>IBKR Multi-Asset Terminal | StrataCore Analytics</title>
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lightweight-charts@4.1.3/dist/lightweight-charts.standalone.production.js"></script>
 </head>
@@ -17,28 +17,32 @@
   <header class="border-b border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
     <div>
       <a href="../" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">← StrataCore Analytics</a>
-      <h1 class="text-lg font-bold mt-0.5">IBKR Paper Execution & Pattern Terminal</h1>
+      <h1 class="text-lg font-bold mt-0.5">IBKR Multi-Asset Paper Execution Terminal</h1>
     </div>
 
     <div class="flex flex-wrap items-center gap-2.5">
-      <!-- Symbol & Qty Controls -->
+      <!-- Chart Dropdown + Share Size -->
       <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
-        <input id="symInput" type="text" value="SPY" class="w-16 px-2.5 py-1.5 bg-transparent text-xs font-bold uppercase focus:outline-none" />
-        <input id="qtyInput" type="number" value="10" min="1" class="w-16 px-2 py-1.5 bg-slate-950/60 border-l border-slate-800 text-xs font-mono focus:outline-none" title="Share Quantity" />
+        <select id="chartDropdown" onchange="selectSymbol(this.value)" class="px-3 py-1.5 bg-slate-900 text-xs font-bold text-amber-400 uppercase focus:outline-none cursor-pointer" title="Switch Active Chart">
+          <option value="SPY">SPY (S&amp;P 500)</option>
+          <option value="QQQ">QQQ (Nasdaq 100)</option>
+          <option value="NVDA">NVDA (Nvidia)</option>
+          <option value="GOLD">GOLD (Spot/GLD)</option>
+          <option value="EURUSD">EUR/USD (Forex)</option>
+        </select>
+        <span class="text-[11px] text-slate-500 pl-2 border-l border-slate-800">Qty:</span>
+        <input id="qtyInput" type="number" value="10" min="1" class="w-14 px-2 py-1.5 bg-transparent text-xs font-mono focus:outline-none" title="Shares per trade (FX auto-scales to mini-lots)" />
         <button onclick="applyConfig()" class="px-3 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 font-medium">Set</button>
       </div>
 
-      <!-- Connect TWS Button -->
       <button id="connBtn" onclick="toggleIBKR()" class="px-3.5 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded-lg font-semibold">
         Connect TWS Paper
       </button>
 
-      <!-- Auto-Trade Arm Switch -->
       <button id="autoBtn" onclick="toggleAutoTrade()" class="px-3.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg font-semibold">
         Auto-Trade: OFF
       </button>
 
-      <!-- Panic Flatten Kill Switch -->
       <button onclick="panicFlatten()" class="px-3.5 py-1.5 text-xs bg-rose-700 hover:bg-rose-600 rounded-lg font-bold">
         PANIC FLATTEN
       </button>
@@ -52,7 +56,7 @@
   <main class="flex-1 p-6 max-w-6xl w-full mx-auto space-y-5">
     <div id="alertBanner" class="hidden p-3 bg-rose-950/60 border border-rose-800 text-rose-300 text-xs rounded-lg"></div>
 
-    <!-- Top Account & Scanner Cards -->
+    <!-- Top Account & Active Scanner Cards -->
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
       <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
         <p class="text-xs text-slate-400">IBKR Paper Status</p>
@@ -65,21 +69,30 @@
         <p id="buyingPower" class="text-xs text-slate-500 mt-1">Buying Power: $0.00</p>
       </div>
       <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
-        <p class="text-xs text-slate-400">Scanner State</p>
+        <p class="text-xs text-slate-400">Selected Chart Scanner</p>
         <p id="scannerState" class="text-lg font-bold text-cyan-400 mt-1">IDLE</p>
         <p id="activePattern" class="text-xs text-slate-500 mt-1">Pattern: None</p>
       </div>
       <div class="p-4 bg-slate-900 border border-slate-800 rounded-xl">
-        <p class="text-xs text-slate-400">Live Signal Readout</p>
+        <p class="text-xs text-slate-400">Selected Signal Readout</p>
         <p id="signalDetails" class="text-xs font-medium text-slate-200 mt-1.5 leading-relaxed">Waiting for TWS connection...</p>
       </div>
     </div>
 
-    <!-- Live Candlestick Chart -->
+    <!-- Live 5-Chart Tracking Strip -->
+    <div>
+      <div class="flex items-center justify-between mb-2">
+        <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live 5-Asset Background Scanner (Click or use dropdown to switch chart)</span>
+        <span class="text-xs text-slate-500">All 5 scanned simultaneously every 1-min close</span>
+      </div>
+      <div id="watchlistGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
+    </div>
+
+    <!-- Live Candlestick Chart (ET) -->
     <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
       <div class="flex items-center justify-between mb-3">
-        <h2 id="chartTitle" class="text-sm font-semibold text-slate-200">Live 1-Minute Candlestick Stream — SPY</h2>
-        <span class="text-xs text-slate-500">Evaluates strictly on closed 1-min candles</span>
+        <h2 id="chartTitle" class="text-sm font-semibold text-slate-200">Live 1-Minute Candlestick Stream — SPY (ET)</h2>
+        <span class="text-xs text-slate-500">Eastern Time (America/New_York)</span>
       </div>
       <div id="chartContainer" class="w-full h-80"></div>
     </div>
@@ -87,7 +100,7 @@
     <!-- Bottom Grid: Open Positions & Execution Audit Log -->
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
       <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
-        <h2 class="text-sm font-semibold text-slate-200 mb-3">Open Paper Positions</h2>
+        <h2 class="text-sm font-semibold text-slate-200 mb-3">Open Paper Positions (Max 2 Concurrent)</h2>
         <div id="positionsBox" class="text-xs text-slate-400">No open positions.</div>
       </div>
       <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
@@ -105,19 +118,20 @@
   <script>
     const API = "https://puerto-resume-posting-dressing.trycloudflare.com";
     let currentAuto = false;
+    let selectedSymbol = "SPY";
     document.getElementById("userBadge").textContent = sessionStorage.getItem("sc_ibkr_user") || "";
 
     const chartEl = document.getElementById("chartContainer");
     const chart = LightweightCharts.createChart(chartEl, {
       layout: { background: { color: "#0f172a" }, textColor: "#94a3b8" },
       grid: { vertLines: { color: "#1e293b" }, horzLines: { color: "#1e293b" } },
-      timeScale: { timeVisible: true, secondsVisible: false },
-      localization: {
-        timeFormatter: (ts) => new Date(ts * 1000).toLocaleString("en-US", {
+      timeScale: {
+        timeVisible: true,
+        secondsVisible: false,
+        tickMarkFormatter: (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", {
           timeZone: "America/New_York",
-          month: "short", day: "numeric",
           hour: "2-digit", minute: "2-digit", hour12: false
-        }) + " ET"
+        })
       },
       localization: {
         timeFormatter: (ts) => new Date(ts * 1000).toLocaleString("en-US", {
@@ -125,37 +139,6 @@
           month: "short", day: "numeric",
           hour: "2-digit", minute: "2-digit", hour12: false
         }) + " ET"
-      },
-      localization: {
-        timeFormatter: (ts) => new Date(ts * 1000).toLocaleString("en-US", {
-          timeZone: "America/New_York",
-          month: "short", day: "numeric",
-          hour: "2-digit", minute: "2-digit", hour12: false
-        }) + " ET"
-      }
-    });
-    chart.applyOptions({
-      timeScale: {
-        tickMarkFormatter: (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", {
-          timeZone: "America/New_York",
-          hour: "2-digit", minute: "2-digit", hour12: false
-        })
-      }
-    });
-    chart.applyOptions({
-      timeScale: {
-        tickMarkFormatter: (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", {
-          timeZone: "America/New_York",
-          hour: "2-digit", minute: "2-digit", hour12: false
-        })
-      }
-    });
-    chart.applyOptions({
-      timeScale: {
-        tickMarkFormatter: (ts) => new Date(ts * 1000).toLocaleTimeString("en-US", {
-          timeZone: "America/New_York",
-          hour: "2-digit", minute: "2-digit", hour12: false
-        })
       }
     });
     const candleSeries = chart.addCandlestickSeries({
@@ -163,6 +146,17 @@
       borderVisible: false, wickUpColor: "#10b981", wickDownColor: "#f43f5e"
     });
     window.addEventListener("resize", () => chart.applyOptions({ width: chartEl.clientWidth }));
+
+    async function selectSymbol(sym) {
+      selectedSymbol = sym;
+      document.getElementById("chartDropdown").value = sym;
+      await fetch(`${API}/api/config`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ selected_symbol: sym })
+      });
+      syncDashboard();
+    }
 
     async function syncDashboard() {
       const alertBox = document.getElementById("alertBanner");
@@ -198,21 +192,51 @@
           ? "px-3.5 py-1.5 text-xs bg-emerald-600 hover:bg-emerald-500 rounded-lg font-bold text-white"
           : "px-3.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg font-semibold text-slate-300";
 
+        selectedSymbol = d.selected_symbol || selectedSymbol;
+        document.getElementById("chartDropdown").value = selectedSymbol;
         document.getElementById("acctLabel").textContent = "Account: " + d.account;
         document.getElementById("netLiq").textContent = "$" + Number(d.net_liq || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
         document.getElementById("buyingPower").textContent = "Buying Power: $" + Number(d.buying_power || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
         document.getElementById("scannerState").textContent = d.scanner_state;
         document.getElementById("activePattern").textContent = "Pattern: " + d.active_pattern;
         document.getElementById("signalDetails").textContent = d.signal_details;
-        document.getElementById("chartTitle").textContent = "Live 1-Minute Candlestick Stream — " + d.symbol;
+        document.getElementById("chartTitle").textContent = `Live 1-Minute Candlestick Stream — ${selectedSymbol} (ET)`;
+
+        const grid = document.getElementById("watchlistGrid");
+        if (d.watchlist_status && d.watchlist_status.length > 0) {
+          grid.innerHTML = d.watchlist_status.map(item => {
+            const active = item.symbol === selectedSymbol;
+            const badgeColor = item.state === "TRIGGERED" ? "text-emerald-400"
+              : item.state === "ARMED" ? "text-amber-400"
+              : item.state === "IN_TRADE" ? "text-purple-400"
+              : item.state === "ERROR" ? "text-rose-400" : "text-cyan-400";
+            return `
+              <button onclick="selectSymbol('${item.symbol}')" class="text-left p-3.5 rounded-xl border transition ${active ? 'bg-slate-800/90 border-amber-400' : 'bg-slate-900 border-slate-800 hover:border-slate-700'}">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-100">${item.symbol}</span>
+                  <span class="text-[11px] font-mono text-slate-300">${item.price || '—'}</span>
+                </div>
+                <p class="text-xs font-bold ${badgeColor} mt-1">${item.state}</p>
+                <p class="text-[11px] text-slate-400 truncate mt-0.5">${item.pattern !== 'None' ? item.pattern : item.details}</p>
+              </button>
+            `;
+          }).join("");
+        }
 
         if (d.candles && d.candles.length > 0) {
           candleSeries.setData(d.candles);
+          candleSeries.applyOptions({
+            priceFormat: {
+              type: "price",
+              precision: selectedSymbol === "EURUSD" ? 5 : 2,
+              minMove: selectedSymbol === "EURUSD" ? 0.00001 : 0.01
+            }
+          });
         }
 
         const posBox = document.getElementById("positionsBox");
         posBox.innerHTML = (d.positions && d.positions.length > 0)
-          ? d.positions.map(p => `<div class="py-1.5 border-b border-slate-800 flex justify-between"><span class="font-bold text-slate-200">${p.symbol}</span><span>Qty: ${p.qty} @ $${p.avg_cost}</span></div>`).join("")
+          ? d.positions.map(p => `<div class="py-1.5 border-b border-slate-800 flex justify-between"><span class="font-bold text-slate-200">${p.symbol}</span><span>Qty: ${p.qty} @ ${p.avg_cost}</span></div>`).join("")
           : "No open positions.";
 
         const logBox = document.getElementById("logBox");
@@ -221,7 +245,7 @@
           : "No orders executed yet.";
 
       } catch {
-        alertBox.textContent = "Local Python Quant Engine (port 8000) is offline. Run 'uvicorn step3_live_engine:app --port 8000' on your MacBook.";
+        alertBox.textContent = "Quant Engine tunnel unreachable. Check that uvicorn and cloudflared are running.";
         alertBox.classList.remove("hidden");
       }
     }
@@ -241,12 +265,11 @@
     }
 
     async function applyConfig() {
-      const symbol = document.getElementById("symInput").value.trim().toUpperCase();
       const qty = parseInt(document.getElementById("qtyInput").value, 10) || 10;
       await fetch(`${API}/api/config`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ symbol, qty })
+        body: JSON.stringify({ qty })
       });
       syncDashboard();
     }
