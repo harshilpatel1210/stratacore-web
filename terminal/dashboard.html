@@ -84,16 +84,21 @@
     <div>
       <div class="flex items-center justify-between mb-2">
         <span class="text-xs font-semibold uppercase tracking-wider text-slate-400">Live 5-Asset Background Scanner (Click or use dropdown to switch chart)</span>
-        <span class="text-xs text-slate-500">All 5 scanned simultaneously every 1-min close</span>
+        <span id="tfBadge" class="text-xs text-slate-500">Active Timeframe: 1m</span>
       </div>
       <div id="watchlistGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3"></div>
     </div>
 
-    <!-- Live Candlestick Chart (ET) -->
+    <!-- Live Candlestick Chart (ET) with Timeframe Switcher -->
     <div class="p-5 bg-slate-900 border border-slate-800 rounded-xl">
-      <div class="flex items-center justify-between mb-3">
-        <h2 id="chartTitle" class="text-sm font-semibold text-slate-200">Live 1-Minute Candlestick Stream — SPY (ET)</h2>
-        <span class="text-xs text-slate-500">Eastern Time (America/New_York)</span>
+      <div class="flex flex-wrap items-center justify-between gap-3 mb-3">
+        <h2 id="chartTitle" class="text-sm font-semibold text-slate-200">Live 1m Candlestick Stream — SPY (ET)</h2>
+        <div class="flex items-center gap-1.5 bg-slate-950 p-1 rounded-lg border border-slate-800">
+          <button onclick="selectTimeframe('1m')" id="tf-1m" class="tf-btn px-2.5 py-1 text-xs font-bold rounded bg-amber-500 text-slate-950">1m</button>
+          <button onclick="selectTimeframe('5m')" id="tf-5m" class="tf-btn px-2.5 py-1 text-xs font-bold rounded text-slate-400 hover:text-slate-100">5m</button>
+          <button onclick="selectTimeframe('15m')" id="tf-15m" class="tf-btn px-2.5 py-1 text-xs font-bold rounded text-slate-400 hover:text-slate-100">15m</button>
+          <button onclick="selectTimeframe('4h')" id="tf-4h" class="tf-btn px-2.5 py-1 text-xs font-bold rounded text-slate-400 hover:text-slate-100">4h</button>
+        </div>
       </div>
       <div id="chartContainer" class="w-full h-80"></div>
     </div>
@@ -120,6 +125,7 @@
     const API = "https://puerto-resume-posting-dressing.trycloudflare.com";
     let currentAuto = false;
     let selectedSymbol = "SPY";
+    let selectedTimeframe = "1m";
     document.getElementById("userBadge").textContent = sessionStorage.getItem("sc_ibkr_user") || "";
 
     const chartEl = document.getElementById("chartContainer");
@@ -148,6 +154,17 @@
     });
     window.addEventListener("resize", () => chart.applyOptions({ width: chartEl.clientWidth }));
 
+    function updateTfButtons(tf) {
+      selectedTimeframe = tf;
+      document.querySelectorAll(".tf-btn").forEach(btn => {
+        btn.className = "tf-btn px-2.5 py-1 text-xs font-bold rounded text-slate-400 hover:text-slate-100";
+      });
+      const activeBtn = document.getElementById("tf-" + tf);
+      if (activeBtn) {
+        activeBtn.className = "tf-btn px-2.5 py-1 text-xs font-bold rounded bg-amber-500 text-slate-950";
+      }
+    }
+
     async function selectSymbol(sym) {
       selectedSymbol = sym;
       document.getElementById("chartDropdown").value = sym;
@@ -155,6 +172,16 @@
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ selected_symbol: sym })
+      });
+      syncDashboard();
+    }
+
+    async function selectTimeframe(tf) {
+      updateTfButtons(tf);
+      await fetch(`${API}/api/config`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ timeframe: tf })
       });
       syncDashboard();
     }
@@ -194,6 +221,7 @@
           : "px-3.5 py-1.5 text-xs bg-slate-800 hover:bg-slate-700 border border-slate-700 rounded-lg font-semibold text-slate-300";
 
         selectedSymbol = d.selected_symbol || selectedSymbol;
+        if (d.timeframe) updateTfButtons(d.timeframe);
         document.getElementById("chartDropdown").value = selectedSymbol;
         document.getElementById("acctLabel").textContent = "Account: " + d.account;
         document.getElementById("netLiq").textContent = "$" + Number(d.net_liq || 0).toLocaleString("en-US", { minimumFractionDigits: 2 });
@@ -201,7 +229,8 @@
         document.getElementById("scannerState").textContent = d.scanner_state;
         document.getElementById("activePattern").textContent = "Pattern: " + d.active_pattern;
         document.getElementById("signalDetails").textContent = d.signal_details;
-        document.getElementById("chartTitle").textContent = `Live 1-Minute Candlestick Stream — ${selectedSymbol} (ET)`;
+        document.getElementById("tfBadge").textContent = `Active Timeframe: ${selectedTimeframe}`;
+        document.getElementById("chartTitle").textContent = `Live ${selectedTimeframe} Candlestick Stream — ${selectedSymbol} (ET)`;
 
         const grid = document.getElementById("watchlistGrid");
         if (d.watchlist_status && d.watchlist_status.length > 0) {
