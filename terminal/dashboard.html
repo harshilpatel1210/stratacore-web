@@ -14,13 +14,14 @@
     }
   </script>
 
-  <header class="border-b border-slate-800 px-6 py-4 flex flex-wrap items-center justify-between gap-4">
-    <div>
-      <a href="../" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">← StrataCore Analytics</a>
-      <h1 class="text-lg font-bold mt-0.5">IBKR Multi-Asset Paper Execution Terminal</h1>
-    </div>
+  <header class="border-b border-slate-800 px-6 py-4">
+    <div class="max-w-6xl w-full mx-auto flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <a href="../" class="text-xs uppercase tracking-widest text-amber-400 font-semibold">← StrataCore Analytics</a>
+        <h1 class="text-lg font-bold mt-0.5">IBKR Multi-Asset Paper Execution Terminal</h1>
+      </div>
 
-    <div class="flex flex-wrap items-center gap-2.5">
+      <div class="flex flex-wrap items-center gap-2.5">
       <!-- Chart Dropdown + Share Size -->
       <div class="flex items-center bg-slate-900 border border-slate-800 rounded-lg overflow-hidden">
         <select id="chartDropdown" onchange="selectSymbol(this.value)" class="px-3 py-1.5 bg-slate-900 text-xs font-bold text-amber-400 uppercase focus:outline-none cursor-pointer" title="Switch Active Chart">
@@ -47,9 +48,10 @@
         PANIC FLATTEN
       </button>
 
-      <button onclick="logout()" class="px-3 py-1.5 text-xs bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 text-slate-400">
-        Sign Out
-      </button>
+        <button onclick="logout()" class="px-3 py-1.5 text-xs bg-slate-900 hover:bg-slate-800 rounded-lg border border-slate-800 text-slate-400">
+          Sign Out
+        </button>
+      </div>
     </div>
   </header>
 
